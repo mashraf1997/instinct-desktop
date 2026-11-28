@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instinct</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="connecting">
+<canvas id="field"></canvas>
+<div class="vignette"></div>
+<div class="scan"></div>
+
+<header class="titlebar pywebview-drag-region">
+  <div class="brand pywebview-drag-region">
+    <svg class="glyph" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="6 3"/>
+      <circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <circle cx="16" cy="16" r="3.2" fill="currentColor"/>
+    </svg>
+    <span class="word" id="brand-name">INSTINCT</span>
+    <span class="ver" id="ver">v1.0</span>
+  </div>
+  <div class="chips pywebview-drag-region">
+    <span class="chip" id="chip-link"><i class="dot"></i><b>LINK</b><em id="link-text">OFFLINE</em></span>
+    <span class="chip" id="chip-mic"><i class="dot"></i><b>MIC</b><em id="mic-text">—</em></span>
+    <span class="chip" id="chip-hk"><b>HOTKEY</b><em id="hk-text">—</em></span>
+  </div>
+  <div class="winbtns">
+    <button class="wb" id="btn-min" title="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6.5h8"/></svg></button>
+    <button class="wb" id="btn-max" title="Maximize (double-click title bar) · F11 = full screen"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7"/></svg></button>
+    <button class="wb" id="btn-tray" title="Hide to tray"><svg viewBox="0 0 12 12"><path d="M2 8.5h8M6 2v5M3.6 4.8 6 7.2l2.4-2.4"/></svg></button>
+    <button class="wb close" id="btn-close" title="Close to tray"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+  </div>
+</header>
+
+<main class="hud">
+  <aside class="panel left">
+    <div class="panel-h"><span>SYSTEM</span><i class="bar"></i><span class="tag">TELEMETRY</span></div>
+    <dl class="tele">
+      <div><dt>OPERATOR</dt><dd id="t-operator">—</dd></div>
+      <div><dt>CHANNEL</dt><dd id="t-channel">—</dd></div>
+      <div><dt>WAKE WORDS</dt><dd id="t-wake">—</dd></div>
+      <div><dt>SPEECH MODEL</dt><dd id="t-model">—</dd></div>
+      <div><dt>UPTIME</dt><dd id="t-uptime" class="mono">00:00:00</dd></div>
+    </dl>
+    <div class="counters">
+      <div class="ctr"><span class="n mono" id="t-tx">0</span><span class="l">TRANSMITTED</span></div>
+      <div class="ctr"><span class="n mono" id="t-rx">0</span><span class="l">RECEIVED</span></div>
+    </div>
+    <div class="panel-h sub"><span>INPUT SIGNAL</span><i class="bar"></i><span class="tag mono" id="t-level">0%</span></div>
+    <div class="vu" id="vu"></div>
+    <div class="panel-h sub"><span>OUTPUT SIGNAL</span><i class="bar"></i></div>
+    <canvas class="scope" id="scope"></canvas>
+  </aside>
+
+  <section class="core">
+    <div class="orb-wrap">
+      <canvas id="orb"></canvas>
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+    </div>
+    <div class="readout">
+      <div class="state" id="state-label">ESTABLISHING LINK</div>
+      <div class="sub" id="state-sub">Connecting to Telegram…</div>
+      <div class="rec-bar" id="rec-bar"><i id="rec-fill"></i></div>
+    </div>
+    <div class="controls">
+      <button class="ctl" id="btn-mic" title="Wake word listening on/off">
+        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/><path class="slash" d="M4 4l16 16"/></svg>
+        <span>WAKE</span>
+      </button>
+      <button class="talk" id="btn-talk">
+        <span class="ring"></span><span class="ring r2"></span>
+        <span class="talk-in"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><b id="talk-text">TALK</b></span>
+      </button>
+      <button class="ctl" id="btn-settings" title="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
+        <span>SETUP</span>
+      </button>
+    </div>
+  </section>
+
+  <aside class="panel right">
+    <div class="panel-h"><span>COMMS</span><i class="bar"></i><span class="tag" id="feed-count">0 EVENTS</span></div>
+    <div class="feed" id="feed">
+      <div class="empty" id="feed-empty">
+        <div class="empty-glyph"></div>
+        <p>No transmissions yet.</p>
+        <p class="dim">Say <b>“Hey Instinct”</b> or press <b>TALK</b>.</p>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer class="statusline">
+  <span class="mono" id="clock">--:--:--</span>
+  <span class="sep"></span>
+  <span id="foot-msg">Neural link standing by</span>
+  <span class="grow"></span>
+  <span class="mono dim">AES-IGE · MTProto 2.0</span>
+  <span class="sep"></span>
+  <span class="mono dim" id="foot-ver">INSTINCT DESKTOP</span>
+</footer>
+
+<!-- boot sequence -->
+<div id="boot">
+  <div class="boot-box">
+    <div class="boot-logo" id="boot-logo">INSTINCT</div>
+    <div class="boot-lines mono" id="boot-lines"></div>
+    <div class="boot-bar"><i id="boot-fill"></i></div>
+  </div>
+</div>
+
+<!-- authentication -->
+<div class="overlay" id="auth" hidden>
+  <div class="modal">
+    <div class="modal-h"><span class="mono">SECURE UPLINK</span><i class="bar"></i><span class="tag" id="auth-tag">AUTH</span></div>
+
+    <section data-step="keys">
+      <h2>Telegram API keys</h2>
+      <p class="dim">One time. Create an app at <a href="#" data-open="https://my.telegram.org/apps">my.telegram.org → API development tools</a>, then paste the keys. They stay on this PC.</p>
+      <label>api_id<input id="in-apiid" inputmode="numeric" autocomplete="off"></label>
+      <label>api_hash<input id="in-apihash" autocomplete="off" spellcheck="false"></label>
+      <button class="primary" id="btn-keys">CONNECT</button>
+    </section>
+
+    <section data-step="choose">
+      <h2>Link your Telegram account</h2>
+      <p class="dim">Scan a QR code from your phone — no SMS needed.</p>
+      <button class="primary" id="btn-qr">SHOW QR CODE</button>
+      <button class="ghost" id="btn-usephone">Use phone number instead</button>
+    </section>
+
+    <section data-step="qr">
+      <h2>Scan to link</h2>
+      <div class="qr-frame"><img id="qr-img" alt="QR code"><i class="qr-scan"></i></div>
+      <ol class="steps dim">
+        <li>Open Telegram on your phone</li>
+        <li>Settings → Devices → <b>Link Desktop Device</b></li>
+        <li>Point the camera here</li>
+      </ol>
+      <button class="ghost" id="btn-usephone2">Use phone number instead</button>
+    </section>
+
+    <section data-step="phone">
+      <h2>Phone number</h2>
+      <p class="dim">International format, e.g. +20 10…</p>
+      <label>Phone<input id="in-phone" inputmode="tel" autocomplete="off"></label>
+      <button class="primary" id="btn-phone">SEND CODE</button>
+      <button class="ghost" id="btn-backqr">Back to QR</button>
+    </section>
+
+    <section data-step="code">
+      <h2>Enter the code</h2>
+      <p class="dim" id="code-where">Sent to your Telegram app.</p>
+      <label>Code<input id="in-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" class="big mono"></label>
+      <button class="primary" id="btn-code">VERIFY</button>
+    </section>
+
+    <section data-step="password">
+      <h2>Two-step verification</h2>
+      <p class="dim">Your account has a cloud password.</p>
+      <label>Password<input id="in-pass" type="password" autocomplete="current-password"></label>
+      <button class="primary" id="btn-pass">UNLOCK</button>
+    </section>
+
+    <section data-step="chat">
+      <h2>Choose the Instinct chat</h2>
+      <p class="dim">Voice notes go here, and replies from here are played.</p>
+      <input id="chat-filter" placeholder="Filter…" autocomplete="off">
+      <div class="chats" id="chats"></div>
+    </section>
+
+    <section data-step="error">
+      <h2>Link failed</h2>
+      <p class="err" id="auth-errmsg"></p>
+      <p class="dim">Retrying automatically…</p>
+    </section>
+
+    <p class="err" id="auth-err"></p>
+  </div>
+</div>
+
+<!-- settings drawer -->
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-h">
+    <span class="mono">CONFIGURATION</span><i class="bar"></i>
+    <button class="wb" id="btn-drawer-close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="general" class="on">GENERAL</button>
+    <button data-tab="listen">LISTENING</button>
+    <button data-tab="pause">PAUSE</button>
+    <button data-tab="replies">REPLIES</button>
+    <button data-tab="audio">AUDIO</button>
+    <button data-tab="keys">SHORTCUTS</button>
+    <button data-tab="link">CONNECTION</button>
+  </nav>
+  <div class="drawer-body">
+
+    <section class="tab on" data-tab="general">
+      <h3>IDENTITY</h3>
+      <label class="row col">Assistant name<input data-key="assistant_name" data-type="str" maxlength="24" spellcheck="false"></label>
+      <div class="suggest-row" id="name-suggest" hidden>
+        <span class="hint" id="name-suggest-text"></span>
+        <button class="ghost sm" id="btn-name-wake">Use as wake word</button>
+      </div>
+      <h3>APPEARANCE</h3>
+      <div class="row col"><div class="lbl">Accent color</div><div class="swatches" id="swatches"></div></div>
+      <label class="row toggle">Reduce motion (lighter on CPU)<input type="checkbox" data-key="reduce_motion" data-type="bool"><i></i></label>
+      <label class="row toggle">Always on top<input type="checkbox" data-key="always_on_top" data-type="bool"><i></i></label>
+      <h3>STARTUP</h3>
+      <label class="row toggle">Start with Windows<input type="checkbox" id="s-autostart"><i></i></label>
+      <label class="row toggle">Start hidden in tray<input type="checkbox" data-key="start_minimized" data-type="bool"><i></i></label>
+    </section>
+
+    <section class="tab" data-tab="listen">
+      <h3>WAKE WORD</h3>
+      <label class="row col">Phrases (comma separated)<input data-key="wake_words" data-type="list" spellcheck="false"></label>
+      <p class="hint" id="wake-check"></p>
+      <label class="row toggle">Activation chime<input type="checkbox" data-key="beep" data-type="bool"><i></i></label>
+      <h3>WHEN TO STOP RECORDING</h3>
+      <div class="row col">
+        <div class="lbl">Voice sensitivity <span class="mono dim" data-show="silence_rms"></span></div>
+        <div class="sens">
+          <div class="sens-meter"><i id="sens-live"></i><b id="sens-thr"></b></div>
+          <input type="range" min="20" max="600" step="5" data-key="silence_rms" data-type="int">
+        </div>
+        <p class="hint">Your speech has to go above the yellow marker. Lower it if it cuts you off.</p>
+      </div>
+      <div class="row col">
+        <div class="lbl">Send after I stop talking for <span class="mono dim" data-show="silence_seconds" data-fmt="s1"></span></div>
+        <input type="range" min="0.5" max="4" step="0.1" data-key="silence_seconds" data-type="float">
+      </div>
+      <div class="row col">
+        <div class="lbl">Longest recording <span class="mono dim" data-show="max_record_seconds" data-fmt="s"></span></div>
+        <input type="range" min="5" max="120" step="1" data-key="max_record_seconds" data-type="int">
+      </div>
+      <div class="row col">
+        <div class="lbl">Give up if I say nothing for <span class="mono dim" data-show="no_speech_timeout" data-fmt="s"></span></div>
+        <input type="range" min="2" max="20" step="1" data-key="no_speech_timeout" data-type="int">
+      </div>
+      <h3>CONVERSATION MODE</h3>
+      <div class="row col">
+        <div class="lbl">After a reply, keep listening for <span class="mono dim" data-show="follow_up_seconds" data-fmt="off"></span></div>
+        <input type="range" min="0" max="15" step="1" data-key="follow_up_seconds" data-type="int">
+        <p class="hint">Answer back without saying the wake word again. 0 = off.</p>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="pause">
+      <h3>RIGHT NOW</h3>
+      <div class="status-card" id="pause-status"></div>
+      <div class="btnrow wrap" id="pause-buttons">
+        <button class="ghost sm" data-pause="15">15 min</button>
+        <button class="ghost sm" data-pause="60">1 hour</button>
+        <button class="ghost sm" data-pause="480">8 hours</button>
+        <button class="ghost sm" data-pause="0">Until I resume</button>
+        <button class="primary sm" id="btn-resume">RESUME</button>
+      </div>
+      <h3>AUTOMATIC</h3>
+      <div class="row col">
+        <div class="lbl">Go to sleep after no activity for <span class="mono dim" data-show="auto_sleep_minutes" data-fmt="minoff"></span></div>
+        <input type="range" min="0" max="180" step="5" data-key="auto_sleep_minutes" data-type="int">
+      </div>
+      <label class="row toggle">Quiet hours<input type="checkbox" data-key="quiet_hours" data-type="bool"><i></i></label>
+      <div class="row times">
+        <label>From<input type="time" data-key="quiet_start" data-type="str"></label>
+        <label>To<input type="time" data-key="quiet_end" data-type="str"></label>
+      </div>
+      <label class="row toggle">Pause while the PC is locked<input type="checkbox" data-key="pause_on_lock" data-type="bool"><i></i></label>
+      <h3>BY VOICE</h3>
+      <label class="row toggle">Voice commands<input type="checkbox" data-key="voice_commands" data-type="bool"><i></i></label>
+      <p class="hint">Say <b>"stop listening"</b> or <b>"go to sleep"</b> (without the wake word) to pause. Resume with the WAKE button, the hotkey or the tray.</p>
+      <h3>ALL THE WAYS TO STOP IT</h3>
+      <ul class="ways">
+        <li><b>WAKE</b> button under the orb: pause or resume</li>
+        <li><b id="way-hotkey">Hotkey</b>: pause / resume from anywhere</li>
+        <li><b>Tray icon</b> &rarr; Pause listening</li>
+        <li><b>Voice</b>: "stop listening"</li>
+        <li><b>Automatic</b>: idle sleep, quiet hours, lock screen</li>
+      </ul>
+      <p class="hint">While paused, the microphone is fully closed. TALK and the talk hotkey still work.</p>
+    </section>
+
+    <section class="tab" data-tab="replies">
+      <h3>VOICE REPLIES</h3>
+      <label class="row toggle">Play voice replies automatically<input type="checkbox" data-key="autoplay" data-type="bool"><i></i></label>
+      <div class="row col">
+        <div class="lbl">Reply volume <span class="mono dim" data-show="reply_volume" data-fmt="pct"></span></div>
+        <input type="range" min="10" max="150" step="5" data-key="reply_volume" data-type="int">
+      </div>
+      <h3>READ TEXT ALOUD</h3>
+      <label class="row toggle">Read text replies automatically<input type="checkbox" data-key="read_text_replies" data-type="bool"><i></i></label>
+      <label class="row">Voice engine
+        <select data-key="tts_engine" data-type="str">
+          <option value="neural">Neural (online, natural, Arabic)</option>
+          <option value="windows">Windows (offline)</option>
+        </select>
+      </label>
+      <div data-when="tts_engine=neural">
+        <label class="row">Arabic voice<select data-key="tts_voice_ar" data-type="str" id="v-ar"></select></label>
+        <label class="row">English voice<select data-key="tts_voice_en" data-type="str" id="v-en"></select></label>
+        <p class="hint">Neural voices send the text being read to Microsoft's online speech service.</p>
+      </div>
+      <div data-when="tts_engine=windows">
+        <label class="row">Windows voice<select data-key="tts_voice_win" data-type="str" id="v-win"></select></label>
+        <p class="hint">Offline. Arabic needs an Arabic voice installed (Windows Settings &rarr; Time &amp; language &rarr; Speech).</p>
+      </div>
+      <div class="row col">
+        <div class="lbl">Speaking speed <span class="mono dim" data-show="tts_rate" data-fmt="rate"></span></div>
+        <input type="range" min="-50" max="50" step="5" data-key="tts_rate" data-type="int">
+      </div>
+      <div class="btnrow"><button class="ghost sm" id="btn-tts-test">&#9654; Test voice</button></div>
+      <h3>IMAGES &amp; FILES</h3>
+      <label class="row toggle">Show images in the log<input type="checkbox" data-key="show_images" data-type="bool"><i></i></label>
+      <label class="row toggle">Save every image and file automatically<input type="checkbox" data-key="auto_save_media" data-type="bool"><i></i></label>
+      <div class="row col">
+        <div class="lbl">Save to</div>
+        <div class="path mono" id="save-dir">-</div>
+        <div class="btnrow"><button class="ghost sm" id="btn-pick-dir">Change...</button><button class="ghost sm" id="btn-open-dir">Open folder</button><button class="ghost sm" id="btn-reset-dir">Default</button></div>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="audio">
+      <h3>DEVICES</h3>
+      <label class="row">Microphone<select id="s-in"></select></label>
+      <label class="row">Speakers<select id="s-out"></select></label>
+      <h3>LEVELS</h3>
+      <div class="row col">
+        <div class="lbl">Chime volume <span class="mono dim" data-show="chime_volume" data-fmt="pct"></span></div>
+        <input type="range" min="0" max="100" step="5" data-key="chime_volume" data-type="int">
+      </div>
+      <div class="row col">
+        <div class="lbl">Live microphone level</div>
+        <div class="sens-meter big"><i id="sens-live2"></i><b id="sens-thr2"></b></div>
+      </div>
+    </section>
+
+    <section class="tab" data-tab="keys">
+      <h3>GLOBAL HOTKEYS</h3>
+      <p class="hint">Click a box and press the keys. Backspace clears it. These work anywhere in Windows.</p>
+      <label class="row col">Talk / send now<input class="hk mono" data-hotkey="hotkey_talk" readonly><span class="hk-status" data-hkstatus="hotkey_talk"></span></label>
+      <label class="row col">Pause / resume listening<input class="hk mono" data-hotkey="hotkey_mute" readonly><span class="hk-status" data-hkstatus="hotkey_mute"></span></label>
+      <h3>INSIDE THE WINDOW</h3>
+      <ul class="ways">
+        <li><b>Space</b>: talk / send</li>
+        <li><b>F11</b>: full screen &middot; <b>Esc</b>: exit</li>
+        <li><b>Double-click title bar</b>: maximize</li>
+      </ul>
+    </section>
+
+    <section class="tab" data-tab="link">
+      <h3>TELEGRAM</h3>
+      <div class="row"><span>Account</span><span class="mono" id="l-account">-</span></div>
+      <div class="row"><span>Chat</span><span class="mono" id="s-channel">-</span></div>
+      <div class="row"><span>Status</span><span class="mono" id="l-status">-</span></div>
+      <div class="btnrow wrap">
+        <button class="ghost sm" id="btn-ping">Test connection</button>
+        <button class="ghost sm" id="btn-sendtest">Send test message</button>
+        <button class="ghost sm" id="btn-change-chat">Change chat</button>
+      </div>
+      <h3>PROXY</h3>
+      <label class="row">Type
+        <select id="px-type">
+          <option value="none">None (direct)</option>
+          <option value="socks5">SOCKS5</option>
+          <option value="http">HTTP</option>
+          <option value="mtproxy">MTProxy</option>
+        </select>
+      </label>
+      <div id="px-fields">
+        <div class="row two"><label>Host<input id="px-host" spellcheck="false"></label><label>Port<input id="px-port" inputmode="numeric"></label></div>
+        <div class="row two" data-px="auth"><label>Username<input id="px-user" spellcheck="false"></label><label>Password<input id="px-pass" type="password"></label></div>
+        <label class="row col" data-px="secret">Secret<input id="px-secret" spellcheck="false"></label>
+      </div>
+      <div class="btnrow"><button class="primary sm" id="btn-px-apply">APPLY &amp; RECONNECT</button></div>
+      <h3>API KEYS</h3>
+      <div class="row"><span>api_id</span><span class="mono" id="l-apiid">-</span></div>
+      <details class="keys">
+        <summary>Change API keys</summary>
+        <label class="row col">api_id<input id="k-id" inputmode="numeric"></label>
+        <label class="row col">api_hash<input id="k-hash" spellcheck="false"></label>
+        <button class="ghost sm" id="btn-keys-save">Save &amp; reconnect</button>
+      </details>
+      <h3>SESSION</h3>
+      <div class="btnrow"><button class="ghost danger" id="btn-logout">Log out of Telegram</button></div>
+      <p class="hint">Your keys and login stay in %APPDATA%\Instinct on this PC. Only your voice notes go out, and only to Telegram.</p>
+    </section>
+  </div>
+</aside>
+
+<!-- pause popover -->
+<div class="popover" id="pause-pop" hidden>
+  <div class="pop-status" id="pop-status"></div>
+  <div data-when-listening>
+    <button data-pause="15">Pause 15 minutes</button>
+    <button data-pause="60">Pause 1 hour</button>
+    <button data-pause="480">Pause 8 hours</button>
+    <button data-pause="0">Pause until I resume</button>
+  </div>
+  <div data-when-paused><button class="accent" id="pop-resume">Resume listening</button></div>
+</div>
+
+<!-- image viewer -->
+<div class="lightbox" id="lightbox" hidden>
+  <img id="lb-img" alt="">
+  <div class="lb-bar">
+    <span class="mono" id="lb-name"></span>
+    <span class="grow"></span>
+    <button class="ghost sm" id="lb-save">Save</button>
+    <button class="ghost sm" id="lb-open">Open</button>
+    <button class="ghost sm" id="lb-folder">Show in folder</button>
+    <button class="ghost sm" id="lb-close">Close</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

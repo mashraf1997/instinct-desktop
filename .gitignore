@@ -1,0 +1,24 @@
+# build output
+build/
+dist/
+release/
+*.spec
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# personal data - never commit
+*.session
+*.session-journal
+config.json
+*.log
+models/
+
+# editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
