@@ -426,7 +426,10 @@
   }
 
   async function loadVoices() {
-    const v = await call("voices");
+    const v = (await call("voices")) || (/demo/.test(location.search) ? {
+      neural: { ar: [["ar-EG-SalmaNeural", "Salma · Egyptian (female)"], ["ar-EG-ShakirNeural", "Shakir · Egyptian (male)"]],
+                en: [["en-US-AriaNeural", "Aria · US (female)"], ["en-US-GuyNeural", "Guy · US (male)"]] },
+      windows: [{ name: "Microsoft Zira Desktop", lang: "en-US" }] } : null);
     if (!v) return;
     const fill = (sel, list) => { sel.innerHTML = list.map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join(""); };
     fill($("#v-ar"), v.neural.ar); fill($("#v-en"), v.neural.en);
@@ -929,7 +932,15 @@
       S.inL = demoState === "recording" ? .45 + Math.abs(Math.sin(t / 230)) * .4 : .12 + Math.abs(Math.sin(t / 600)) * .1;
       S.outL = demoState === "speaking" ? .4 + Math.abs(Math.sin(t / 170)) * .5 : 0;
     }, 60);
-    if (q.get("tab")) { S.booted = true; $("#boot").classList.add("done"); openDrawer(q.get("tab")); }
-    if (q.get("noboot")) { $("#boot").classList.add("done"); }
+    if (q.get("tab") || q.get("noboot") || q.get("auth")) { S.booted = true; $("#boot").style.display = "none"; }
+    if (q.get("tab")) openDrawer(q.get("tab"));
+    if (q.get("auth")) {
+      $("#boot").classList.add("done");
+      const qr = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges">' +
+        Array.from({ length: 29 * 29 }, (_, i) => { const x = i % 29, y = (i / 29) | 0; const finder = (a, b) => x >= a && x < a + 7 && y >= b && y < b + 7 && !(x > a && x < a + 6 && y > b && y < b + 6 && !(x > a + 1 && x < a + 5 && y > b + 1 && y < b + 5));
+          const on = finder(0, 0) || finder(22, 0) || finder(0, 22) || (!(x < 8 && y < 8) && !(x > 20 && y < 8) && !(x < 8 && y > 20) && ((x * 7 + y * 13 + x * y) % 5 < 2));
+          return on ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : ""; }).join("") + "</svg>");
+      S.auth = { step: q.get("auth"), qr }; showAuth();
+    }
   }
 })();
